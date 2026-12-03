@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scale test for platform baremetal (install_method agent / ipi), after
-# shellcheck disable=SC2329  # check functions are called indirectly (wait_for / check)
+# shellcheck disable=SC2317,SC2329  # check functions are called indirectly (wait_for / check)
 # `./ocp.sh autoscale`:
 #
 #   OC=... KUBECONFIG=... tests/e2e/scale.sh <slot name prefix> <cluster name> [--autoscaler]
