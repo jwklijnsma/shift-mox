@@ -59,6 +59,24 @@ answered by `proxmox-redfish-dhcp` with their fixed IP and hostname.
     first with a different IP. Give the `worker-auto` MACs reservations there
     too, or set `autoscale_dhcp: false`.
 
+### Scale-up hangs, scale-down leaves `worker-auto-N` NotReady
+
+`oc get nodes` shows `worker-auto-N` NotReady (with only an IPv6 address)
+after scaling down, its Machine is gone, and the next scale-up into that slot
+waits forever with a kubelet CSR `Pending`. In the `proxmox-redfish-dhcp` log:
+`DHCPDECLINE … acd failed` and later `not using configured address … because
+it was previously declined`.
+
+**Cause:** the slot's IP was already used by another machine on the network.
+The new worker detected the conflict, declined the lease and came up without
+IPv4, so its Node never matched the Machine's address (no `nodeRef`). Deleting
+the Machine then didn't delete the Node, and that leftover Node blocks the CSR
+of the next worker with the same name.
+**Fix:** `./ocp.sh autoscale` now probes the slot addresses and stops on a
+conflict - move the slots with `autoscale_ip_start` to a free, reserved range.
+The repair CronJob deletes the leftover Nodes (see
+[self-repair](autoscaling/operations.md#self-repair)).
+
 ### Re-running the playbook powered off a worker
 
 Fixed: hosts that a worker runs on are no longer re-applied (that reset
