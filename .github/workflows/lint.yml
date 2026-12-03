@@ -26,22 +26,33 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.15"
-      - run: pip install -q ansible-core ansible-lint proxmoxer requests
-      - run: ansible-galaxy collection install -r requirements.yml -p ./collections
+      # A venv that every step activates: on the self-hosted runner pip's
+      # console scripts (ansible-galaxy, ...) were not on PATH (exit 127).
+      - name: Python venv with the tools
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          . "$RUNNER_TEMP/venv/bin/activate"
+          pip install -q ansible-core ansible-lint proxmoxer requests ruff "sushy-tools==2.2.0" pytest
+      - run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          ansible-galaxy collection install -r requirements.yml -p ./collections
       - name: Syntax check
         run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
           for p in site.yml destroy.yml runner.yml autoscale.yml addons.yml; do
             ansible-playbook "$p" --syntax-check -e proxmox_api_token_secret=dummy -e redfish_bmc_password=dummy
           done
       - name: ansible-lint
-        run: ansible-lint --offline site.yml destroy.yml runner.yml autoscale.yml addons.yml roles/
+        run: |
+          . "$RUNNER_TEMP/venv/bin/activate"
+          ansible-lint --offline site.yml destroy.yml runner.yml autoscale.yml addons.yml roles/
       - name: Python (Redfish emulator)
         run: |
-          pip install -q ruff
+          . "$RUNNER_TEMP/venv/bin/activate"
           ruff check roles/proxmox_redfish/files/ tests/
       - name: Redfish driver unit tests (fake Proxmox APIs)
         run: |
-          pip install -q "sushy-tools==2.2.0" pytest
+          . "$RUNNER_TEMP/venv/bin/activate"
           pytest -q tests/
       - name: shellcheck
         run: shellcheck -x ocp.sh tests/e2e/*.sh
