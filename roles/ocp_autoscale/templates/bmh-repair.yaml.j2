@@ -22,6 +22,37 @@ rules:
   - apiGroups: [metal3.io]
     resources: [baremetalhosts]
     verbs: [create]
+  # which Machine links to which Node (stale slot Nodes)
+  - apiGroups: [machine.openshift.io]
+    resources: [machines]
+    verbs: [list]
+---
+# Stale Nodes of autoscale slots: list all, delete only the slot names.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: autoscale-bmh-repair-nodes
+rules:
+  - apiGroups: [""]
+    resources: [nodes]
+    verbs: [list]
+  - apiGroups: [""]
+    resources: [nodes]
+    resourceNames: {{ autoscale_pool | map(attribute='name') | list | to_json }}
+    verbs: [get, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: autoscale-bmh-repair-nodes
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: autoscale-bmh-repair-nodes
+subjects:
+  - kind: ServiceAccount
+    name: autoscale-bmh-repair
+    namespace: openshift-machine-api
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

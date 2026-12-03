@@ -53,6 +53,13 @@ error state (e.g. *Inspection error*) for `autoscale_repair_min_age` (10 min)
 and that no worker uses is deleted and registered again from a stored
 definition. It may only delete the `worker-auto-*` hosts.
 
+It also deletes **stale Nodes** of the slots: a `worker-auto-N` Node that no
+Machine links to and that is not Ready, when its host is free again or when
+the Machine that now uses the slot is newer than the Node. Such a Node is left
+behind when a worker never got linked to its Machine; while it exists, the
+machine-approver doesn't approve the kubelet CSR of the next worker with that
+name, so scale-up hangs. The job may only delete the `worker-auto-*` Nodes.
+
 ```bash
 oc -n openshift-machine-api get cronjob autoscale-bmh-repair
 oc -n openshift-machine-api logs job/<latest autoscale-bmh-repair job>
