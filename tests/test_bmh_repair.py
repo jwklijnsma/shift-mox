@@ -37,7 +37,10 @@ class BmhRepairTest(unittest.TestCase):
                     fh.write(body)
             env = dict(os.environ, PATH=f"{d}:{os.environ['PATH']}", FAKE=d, MIN_AGE="600")
             out = subprocess.run(["bash", SCRIPT], env=env, capture_output=True, text=True, check=True).stdout
-            calls = open(os.path.join(d, "calls")).read() if os.path.exists(os.path.join(d, "calls")) else ""
+            calls = ""
+            if os.path.exists(os.path.join(d, "calls")):
+                with open(os.path.join(d, "calls")) as fh:
+                    calls = fh.read()
             return out, [c for c in calls.splitlines() if c.startswith("delete node")]
 
     def test_free_host_stale_node_is_deleted(self):
