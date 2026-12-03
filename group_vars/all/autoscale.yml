@@ -47,6 +47,15 @@ autoscale_worker_size: "{{ worker_size }}"
 autoscale_proxmox_nodes: "{{ proxmox_nodes }}"
 # IPs/MACs continue after the last installed node (ip_start + node count),
 # using the same MAC scheme. Name: worker-auto-0.<cluster>, ...
+# Set autoscale_ip_start to put the slots in their own free range instead
+# (e.g. "10.0.3.170": slots get .170, .171, ...). The addresses must be
+# reserved for the cluster: a slot IP that another machine uses makes the
+# new worker decline its DHCP lease (address conflict), come up without IPv4
+# and never get linked to its Machine. `./ocp.sh autoscale` checks this.
+autoscale_ip_start: ""
+# Probe the slot addresses (ping + neighbour table) and stop when another
+# machine answers on one of them.
+autoscale_ip_check: true
 autoscale_name_prefix: worker-auto
 
 # ClusterAutoscaler behaviour

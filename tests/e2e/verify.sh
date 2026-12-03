@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify an installed cluster.
-# shellcheck disable=SC2329  # check functions are called indirectly (wait_for / check)
+# shellcheck disable=SC2317,SC2329  # check functions are called indirectly (wait_for / check)
 #
 #   OC=... KUBECONFIG=... tests/e2e/verify.sh <install_method> <cni> <expected nodes> <apps domain> [csi storageclass]
 #

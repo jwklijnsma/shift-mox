@@ -144,8 +144,9 @@ proxmox_auth:
 autoscale_pool_size: "{{ [(autoscale_max_workers | int) - (ocp_workers | length), 0] | max }}"
 autoscale_pool: >-
   {%- set ns = namespace(out=[]) -%}
-  {%- set o = ip_start.split('.') | map('int') | list -%}
-  {%- set base = o[0] * 16777216 + o[1] * 65536 + o[2] * 256 + o[3] + (ocp_nodes | length) -%}
+  {%- set own = autoscale_ip_start | default('', true) | string | trim -%}
+  {%- set o = (own if own | length > 0 else ip_start).split('.') | map('int') | list -%}
+  {%- set base = o[0] * 16777216 + o[1] * 65536 + o[2] * 256 + o[3] + (0 if own | length > 0 else ocp_nodes | length) -%}
   {%- for i in range(autoscale_pool_size | int) -%}
     {%- set n = base + i -%}
     {%- set b = [(n // 16777216) % 256, (n // 65536) % 256, (n // 256) % 256, n % 256] -%}

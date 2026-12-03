@@ -30,6 +30,48 @@
   loop_control:
     label: "{{ item.name }} {{ item.ip }}"
 
+# A slot address that another machine on the network uses breaks scaling in a
+# way that is hard to see: the new worker declines its DHCP lease ("acd failed",
+# address conflict), comes up with IPv6 only, its Node never matches the
+# Machine (no nodeRef), and scale-down then leaves that Node behind.
+- name: Probe the slot addresses (ping, then who answered in the neighbour table)
+  ansible.builtin.shell: |
+    set -o pipefail
+    ping -c 1 -W 1 {{ item.ip }} >/dev/null 2>&1 && echo "ping=yes" || echo "ping=no"
+    ip neigh show {{ item.ip }} | awk '/lladdr/ && !/FAILED|INCOMPLETE/ {print "mac=" tolower($5); exit}'
+  args:
+    executable: /bin/bash
+  loop: "{{ autoscale_pool }}"
+  loop_control:
+    label: "{{ item.name }} {{ item.ip }}"
+  register: ocp_autoscale_ipprobe
+  changed_when: false
+  failed_when: false
+  when: autoscale_ip_check | bool
+
+- name: Slot addresses must not be used by another machine
+  ansible.builtin.assert:
+    that: _conflicts | length == 0
+    fail_msg: >-
+      These autoscale slot addresses are already used by another machine on the network:
+      {{ _conflicts | join('; ') }}.
+      A new worker in such a slot gets no IPv4 address (DHCP decline after an address
+      conflict), its Node is never linked to its Machine and scale-down leaves it behind.
+      Give the slots a free, reserved range with autoscale_ip_start (e.g. "10.0.3.170")
+      in cluster.yml, or skip this check with autoscale_ip_check: false.
+    quiet: true
+  vars:
+    _conflicts: >-
+      {%- set ns = namespace(out=[]) -%}
+      {%- for r in ocp_autoscale_ipprobe.results | default([]) if r.stdout is defined -%}
+        {%- set mac = r.stdout_lines | select('match', '^mac=') | map('regex_replace', '^mac=', '') | first | default('') -%}
+        {%- if mac | length > 0 and mac != (r.item.mac | lower) -%}
+          {%- set ns.out = ns.out + [r.item.ip ~ ' (' ~ r.item.name ~ ') answers as ' ~ mac ~ ', slot MAC is ' ~ (r.item.mac | lower)] -%}
+        {%- endif -%}
+      {%- endfor -%}
+      {{ ns.out }}
+  when: autoscale_ip_check | bool
+
 # --- /etc/hosts + hostname on workers (instead of PTR records) ---------------
 # New workers are installed by Metal3 with a static IP but no hostname. A
 # MachineConfig puts all nodes in /etc/hosts and sets the hostname by MAC

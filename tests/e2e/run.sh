@@ -18,7 +18,7 @@
 #
 # Settings: tests/e2e/settings.yml (copy settings.example.yml). Results:
 # .work/e2e/<timestamp>/summary.md and junit.xml, logs per case and phase.
-# shellcheck disable=SC2329  # check functions are called indirectly
+# shellcheck disable=SC2317,SC2329  # check functions are called indirectly
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"

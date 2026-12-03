@@ -10,6 +10,11 @@
 - The Proxmox token needs `PVEVMAdmin`, `PVEDatastoreAdmin` (ISO upload) and
   `PVESDNUser`.
 - **No DNS records** for the new workers.
+- **Free, reserved addresses for the slots.** By default they follow the
+  installed nodes (`ip_start` + node count). If anything else on the network
+  uses one of them, set `autoscale_ip_start` to a free range and keep your
+  router's DHCP pool out of it. `./ocp.sh autoscale` stops when a slot
+  address answers with a foreign MAC.
 
 ## On the Proxmox host
 
@@ -55,6 +60,8 @@ touched.
 | `autoscale_worker_size` | `worker_size` | CPU / RAM / disk of new workers |
 | `autoscale_proxmox_nodes` | `proxmox_nodes` | where new VMs go (round-robin); `<cluster>/<node>` for [another Proxmox cluster](../configuration/multi-proxmox.md) |
 | `autoscale_name_prefix` | `worker-auto` | slot names `worker-auto-0..N` |
+| `autoscale_ip_start` | `""` | first slot IP (e.g. `10.0.3.170`); empty = right after the installed nodes |
+| `autoscale_ip_check` | `true` | stop when another machine answers on a slot IP |
 | `autoscale_vm_provisioning` | `on_demand` | or `kubemox` (pre-created pool) |
 | `autoscale_vm_delete_grace` | `300` | seconds a released VM is off before deletion |
 | `autoscale_dhcp` | `true` | DHCP with static leases for the slots (recommended) |
