@@ -94,7 +94,7 @@ ocp_worker_count: 2
 vmid_start: 5100
 ip_start: 192.168.50.21
 proxmox_nodes: [node02]   # e.g. [pve01, pve02, pve03] or [node02, site2/pve11]
-master_size: { cores: 8, memory: 24576, disk_gb: 120 }
+master_size: { cores: 8, memory: 32768, disk_gb: 120 }
 worker_size: { cores: 8, memory: 16384, disk_gb: 120 }
 ```
 
