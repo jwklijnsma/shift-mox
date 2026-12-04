@@ -24,10 +24,12 @@
       ansible.builtin.assert:
         that:
           - ocp_install_method in ['agent', 'ipi', 'external']
-          - ocp_install_method != 'ipi' or (ocp_masters | length) == 3
+          - ocp_install_method != 'ipi' or (ocp_masters | length) in [2, 3]
+          - not (ocp_is_tnf | bool) or ((ocp_workers | length) == 0 and ocp_install_method != 'external')
         fail_msg: >-
-          install_method must be agent, ipi or external (is: {{ ocp_install_method }}),
-          and ipi needs 3 masters.
+          install_method must be agent, ipi or external (is: {{ ocp_install_method }});
+          ipi needs 2 or 3 masters; two masters (two-node with fencing) need
+          ocp_worker_count 0 and install_method agent or ipi.
         quiet: true
 
     - name: Every placement must name a known Proxmox cluster
@@ -278,7 +280,7 @@
       when: ocp_install_method == 'external' and not ocp_is_sno
 
 # --- ipi: the Redfish BMC must be up before the installer powers nodes on ----
-- name: Redfish BMC for the cluster VMs (ipi)
+- name: Redfish BMC for the cluster VMs (ipi, two-node fencing)
   hosts: "{{ redfish_bmc_hosts | default('runner') }}"
   gather_facts: false
   become: true
@@ -286,11 +288,11 @@
   tasks:
     - name: Facts
       ansible.builtin.setup:
-      when: ocp_install_method == 'ipi'
+      when: ocp_needs_bmc_at_install | bool
     - name: Redfish BMC emulator
       ansible.builtin.import_role:
         name: proxmox_redfish
-      when: ocp_install_method == 'ipi'
+      when: ocp_needs_bmc_at_install | bool
 
 - name: Cluster VMs (and the ipi provisioner VM)
   hosts: localhost
@@ -344,7 +346,15 @@
         vmid: "{{ ipi_provisioner_vmid }}"
         state: absent
         force: true
-      when: ocp_install_method == 'ipi' and ipi_delete_provisioner | bool
+      when: ocp_install_method == 'ipi' and ipi_delete_provisioner | bool and ipi_provisioner_type != 'lxc'
+      tags: [wait]
+
+    - name: Delete the provisioner container (ipi_delete_provisioner)
+      ansible.builtin.shell: |
+        pct stop {{ ipi_provisioner_vmid }} || true
+        pct destroy {{ ipi_provisioner_vmid }} --purge
+      when: ocp_install_method == 'ipi' and ipi_delete_provisioner | bool and ipi_provisioner_type == 'lxc'
+      changed_when: true
       tags: [wait]
 
 - name: Add-ons (Proxmox CSI driver)

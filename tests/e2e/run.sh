@@ -5,8 +5,9 @@
 #   ./ocp.sh e2e [options] [case ...]       (in tmux; recommended)
 #   tests/e2e/run.sh [options] [case ...]
 #
-# Cases (default: all six):
+# Cases (default: all eight):
 #   agent-ovn agent-calico ipi-ovn ipi-calico external-ovn external-calico
+#   tnf-ovn tnf-calico      (two-node with fencing, agent installer)
 #
 # Options:
 #   --keep              keep every cluster after its tests (no destroy)
@@ -26,7 +27,7 @@ cd "$repo" || exit 1
 # shellcheck source=tests/e2e/lib.sh disable=SC1091
 . "$here/lib.sh"
 
-ALL_CASES=(agent-ovn agent-calico ipi-ovn ipi-calico external-ovn external-calico)
+ALL_CASES=(agent-ovn agent-calico ipi-ovn ipi-calico external-ovn external-calico tnf-ovn tnf-calico)
 KEEP=none SCALE=1 AUTOSCALER="" CASES=()
 while (($#)); do
   case "$1" in
@@ -139,8 +140,12 @@ make_env() {  # make_env <case> <env> <cluster name>
     sed '/^---$/d' "$settings"
     echo
     echo "cluster_name: $name"
-    echo "install_method: $method"
+    echo "install_method: $([[ "$method" == tnf ]] && echo agent || echo "$method")"
     echo "cni: $([[ "$cni" == ovn ]] && echo OVNKubernetes || echo Calico)"
+    if [[ "$method" == tnf ]]; then
+      echo "ocp_master_count: 2"
+      echo "ocp_worker_count: 0"
+    fi
   } > "$dir/cluster.yml"
   # the e2e environments use the main pull secret and vault
   [[ -f secrets/pull-secret.json ]] && ln -sf ../../../secrets/pull-secret.json "$dir/secrets/pull-secret.json"
@@ -196,6 +201,7 @@ run_case() {
   state="$repo/.work/env/$env"
   kc="$state/$name/kubeconfig"
   nodes=$(( $(setting ocp_master_count) + $(setting ocp_worker_count) ))
+  [[ "$method" == tnf ]] && nodes=2
   [[ "$(setting proxmox_csi_enabled)" == true ]] && csi="$(setting proxmox_csi_storage_class)" && csi="${csi:-proxmox-data}"
 
   if phase "$c" deploy ocp -E "$env" deploy; then
@@ -208,6 +214,8 @@ run_case() {
       record "$c" scale SKIP 0 "--no-scale"
     elif [[ "$method" == external ]]; then
       record "$c" scale SKIP 0 "no Machine API on platform External"
+    elif [[ "$method" == tnf ]]; then
+      record "$c" scale SKIP 0 "two-node with fencing takes no workers"
     else
       phase "$c" scale bash -c "$(printf '%q ' "$repo/ocp.sh" --no-tmux --no-pull -E "$env" autoscale) && \
         KUBECONFIG=$(printf '%q' "$kc") OC=$(printf '%q' "$OC") $(printf '%q ' "$here/scale.sh" worker-auto "$name" $AUTOSCALER)" || ok=0
