@@ -112,6 +112,12 @@ pve_iso_targets: >-
 ocp_masters: "{{ ocp_nodes | selectattr('role', 'equalto', 'master') | list }}"
 ocp_workers: "{{ ocp_nodes | selectattr('role', 'equalto', 'worker') | list }}"
 ocp_is_sno: "{{ (ocp_masters | length) == 1 and (ocp_workers | length) == 0 }}"
+# Two-node OpenShift with fencing (TNF): 2 masters, no workers. Each master can
+# power-cycle the other through the Shiftmox Redfish BMC (pacemaker fencing).
+ocp_is_tnf: "{{ (ocp_masters | length) == 2 }}"
+# The Redfish BMC must be up during the install: ipi powers the nodes through
+# it, TNF hands it to the masters as their fencing device.
+ocp_needs_bmc_at_install: "{{ ocp_install_method == 'ipi' or ocp_is_tnf | bool }}"
 rendezvous_ip: "{{ ocp_masters[0].ip }}"
 
 # --- Install method ------------------------------------------------------------
@@ -168,9 +174,10 @@ autoscale_pool: >-
   {{ ns.out }}
 # Only VMs matching this are visible to the Redfish emulator
 autoscale_vm_name_regex: '^{{ autoscale_name_prefix }}-[0-9]+\.{{ cluster_name | regex_escape }}$'
-# With install_method ipi the emulator also drives the masters and workers.
+# With install_method ipi (and for TNF fencing) the emulator also drives the
+# masters and workers.
 redfish_vm_name_regex: >-
   {{ ('^(' ~ (ocp_nodes | map(attribute='name') | map('regex_escape') | join('|'))
       ~ '|' ~ autoscale_name_prefix ~ '-[0-9]+)\.' ~ (cluster_name | regex_escape) ~ '$')
-     if ocp_install_method == 'ipi' else autoscale_vm_name_regex }}
+     if ocp_needs_bmc_at_install | bool else autoscale_vm_name_regex }}
 helm_bin: "{{ ocp_state_dir }}/bin/helm-{{ helm_version }}/helm"

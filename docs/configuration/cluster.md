@@ -89,7 +89,7 @@ To run several clusters from one checkout, see [Environments](environments.md).
 You don't list VMs by hand. Set counts, sizes and start values:
 
 ```yaml
-ocp_master_count: 3       # 1 = SNO, 3 = compact / standard
+ocp_master_count: 3       # 1 = SNO, 2 = two-node with fencing, 3 = compact / standard
 ocp_worker_count: 2
 vmid_start: 5100
 ip_start: 192.168.50.21
@@ -110,6 +110,7 @@ worker_size: { cores: 8, memory: 16384, disk_gb: 120 }
 | Masters / workers | Result | Platform |
 |---|---|---|
 | 1 / 0 | Single Node OpenShift | `none` |
+| 2 / 0 | [two-node with fencing](../install/two-node.md) (HA, one VM less) | `baremetal` + VIPs, fencing through the Redfish BMC |
 | 3 / 0 | compact (masters schedulable) | `baremetal` + VIPs |
 | 3 / N | standard | `baremetal` + VIPs |
 

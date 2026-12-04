@@ -12,6 +12,19 @@ controlPlane:
   architecture: amd64
   hyperthreading: Enabled
   replicas: {{ ocp_masters | length }}
+{% if ocp_is_tnf | bool %}
+  # Two-node with fencing: pacemaker on each master powers the other off/on
+  # through the Shiftmox Redfish BMC (self-signed certificate).
+  fencing:
+    credentials:
+{% for n in ocp_masters %}
+      - hostname: {{ n.name }}
+        address: "redfish+https://{{ redfish_bmc_address }}:{{ redfish_bmc_port }}/redfish/v1/Systems/{{ n.name }}.{{ cluster_name }}"
+        username: {{ redfish_bmc_user | to_json }}
+        password: {{ redfish_bmc_password | to_json }}
+        certificateVerification: Disabled
+{% endfor %}
+{% endif %}
 networking:
   networkType: {{ cni }}
   machineNetwork:

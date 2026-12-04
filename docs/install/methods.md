@@ -19,7 +19,7 @@ install_method: agent      # agent | ipi | external
 | Worker autoscaling (`./ocp.sh autoscale`) | yes | yes | no Machine API |
 | Proxmox cloud-controller-manager | no | no | **yes** (providerID, zones, node lifecycle) |
 | [Proxmox CSI](csi.md) | optional | optional | optional |
-| Topologies | SNO, compact, standard | compact, standard (3 masters) | SNO, compact, standard |
+| Topologies | SNO, [two-node](two-node.md), compact, standard | [two-node](two-node.md), compact, standard | SNO, compact, standard |
 | Status | tested | experimental | experimental |
 
 ## Which one?
