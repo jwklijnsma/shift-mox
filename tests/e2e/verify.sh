@@ -164,6 +164,14 @@ case "$method" in
     plat_ok() { [[ "$(platform)" == BareMetal || "$(platform)" == None ]]; }
     check "platform BareMetal" plat_ok
     ;;
+  tnf)
+    plat_ok() { [[ "$(platform)" == BareMetal ]]; }
+    topo_ok() { [[ "$(k get infrastructure cluster -o jsonpath='{.status.controlPlaneTopology}')" == DualReplica ]]; }
+    etcd_ok() { [[ "$(k get co etcd -o jsonpath='{.status.conditions[?(@.type=="Available")].status}')" == True ]]; }
+    check "platform BareMetal" plat_ok
+    check "control plane topology DualReplica (two-node with fencing)" topo_ok
+    check "etcd available on two nodes" etcd_ok
+    ;;
   ipi)
     plat_ok() { [[ "$(platform)" == BareMetal ]]; }
     bmh_ok() {

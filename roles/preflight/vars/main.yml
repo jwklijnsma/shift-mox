@@ -48,7 +48,9 @@ preflight_planned: >-
                                  'pve_cluster': proxmox_main_cluster, 'pve_node': ipi_provisioner_pve_node,
                                  'place': proxmox_main_cluster ~ '/' ~ ipi_provisioner_pve_node,
                                  'key': proxmox_main_cluster ~ '/' ~ ipi_provisioner_vmid ~ '/' ~ ipi_provisioner_name ~ '.' ~ cluster_name,
-                                 'storage': proxmox_disk_storage, 'bridge': proxmox_bridge, 'vlan': proxmox_vlan | string,
+                                 'storage': ipi_provisioner_lxc_rootfs_storage if ipi_provisioner_type == 'lxc' else proxmox_disk_storage,
+                                 'content': 'rootdir' if ipi_provisioner_type == 'lxc' else 'images',
+                                 'bridge': proxmox_bridge, 'vlan': proxmox_vlan | string,
                                  'cores': ipi_provisioner_size.cores, 'memory': ipi_provisioner_size.memory,
                                  'disk_gb': ipi_provisioner_size.disk_gb}] -%}
   {%- endif -%}
@@ -68,12 +70,16 @@ preflight_storage_needs: >-
   {%- set ns = namespace(out=[]) -%}
   {%- for p in preflight_planned -%}
     {%- set ns.out = ns.out + [{'cluster': p.pve_cluster, 'node': p.pve_node, 'storage': p.storage,
-                                 'content': 'images', 'what': 'Disk'}] -%}
+                                 'content': p.content | default('images'), 'what': 'Disk'}] -%}
     {%- if proxmox_csi_enabled | bool -%}
       {%- set ns.out = ns.out + [{'cluster': p.pve_cluster, 'node': p.pve_node, 'storage': proxmox_csi_storage,
                                    'content': 'images', 'what': 'CSI'}] -%}
     {%- endif -%}
   {%- endfor -%}
+  {%- if ocp_install_method == 'ipi' and ipi_provisioner_type == 'lxc' -%}
+    {%- set ns.out = ns.out + [{'cluster': proxmox_main_cluster, 'node': ipi_provisioner_pve_node,
+                                 'storage': ipi_provisioner_lxc_template_storage, 'content': 'vztmpl', 'what': 'Container template'}] -%}
+  {%- endif -%}
   {%- if ocp_install_method != 'ipi' -%}
     {%- for cl, t in pve_iso_targets.items() if cl in preflight_clusters -%}
       {%- set ns.out = ns.out + [{'cluster': cl, 'node': t.node, 'storage': t.storage, 'content': 'iso', 'what': 'ISO'}] -%}

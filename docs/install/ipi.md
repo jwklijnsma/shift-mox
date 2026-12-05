@@ -49,6 +49,33 @@ In `group_vars/all/install.yml`:
 | `ipi_ssh_private_key_file` | `ssh_pubkey_file` without `.pub` | Ansible's login to the provisioner |
 | `ipi_node_network` | `static` | `static`: nmstate per host, matched by MAC; `dhcp`: static leases from the BMC host |
 | `ipi_delete_provisioner` | `false` | delete the provisioner VM after the install |
+| `ipi_provisioner_type` | `vm` | `lxc`: the provisioner as a container — see below |
+
+## Provisioner as a container (smaller footprint)
+
+```yaml
+ipi_provisioner_type: lxc
+```
+
+The provisioner only hosts the bootstrap VM for the length of the install. As
+a **privileged LXC container** with `/dev/kvm`, `/dev/net/tun` and
+`/dev/vhost-net` passed through it has no kernel or fixed RAM of its own: it
+uses only what the bootstrap VM inside takes, and next to nothing once the
+cluster is up (`ipi_provisioner_size` becomes its limits).
+
+- Created with `pct` from the newest EL 10 template in the Proxmox catalog
+  (`pveam`; or `ipi_provisioner_lxc_template`), root disk on
+  `ipi_provisioner_lxc_rootfs_storage`.
+- The bridge `baremetal` comes from a small systemd unit inside the container
+  (eth0 as port, `ipi_provisioner_ip` on the bridge); NetworkManager is told to
+  leave both alone.
+- Passing devices into a container is root-only in Proxmox: Ansible must run
+  **as root on `ipi_provisioner_pve_node`** — `./ocp.sh deploy` on that node.
+- `./ocp.sh destroy` and `ipi_delete_provisioner` remove it like the VM.
+
+!!! warning "Experimental"
+    libvirt inside a privileged container depends on the host kernel and the
+    template; if the bootstrap VM doesn't start, go back to `ipi_provisioner_type: vm`.
 
 ## Requirements on top of `agent`
 

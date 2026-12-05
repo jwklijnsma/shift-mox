@@ -18,11 +18,24 @@
 # virtualization, cpu: host). It is created from the official cloud image,
 # which Proxmox downloads itself into a storage with content "import"
 # (PVE 8.4+: Datacenter > Storage > local > Content: Import).
+# vm   a CentOS Stream VM from the cloud image (default, works from anywhere)
+# lxc  a privileged container with /dev/kvm passed through: no own kernel, and
+#      it only uses the RAM the bootstrap VM inside really takes - a few
+#      hundred MB once the install is done instead of a fixed 24 GB VM.
+#      Needs Ansible to run as root on ipi_provisioner_pve_node (./ocp.sh on
+#      that node does), because device passthrough is root-only in Proxmox.
+#      Experimental.
+ipi_provisioner_type: vm
+# LXC: template name as in `pveam available`; empty = the newest EL 10
+# (CentOS Stream, AlmaLinux or Rocky) the Proxmox template catalog offers
+ipi_provisioner_lxc_template: ""
+ipi_provisioner_lxc_template_storage: local              # content "Container template"
+ipi_provisioner_lxc_rootfs_storage: "{{ proxmox_disk_storage }}"   # content "Container"
 ipi_provisioner_name: "provisioner"
 ipi_provisioner_vmid: "{{ (vmid_start | int) - 2 }}"      # runner LXC is vmid_start - 1
 ipi_provisioner_pve_node: "{{ proxmox_main_nodes | first | default(proxmox_nodes[0]) }}"   # on the main Proxmox cluster
 ipi_provisioner_ip: 192.168.50.6                         # on machine_network, outside the node range
-ipi_provisioner_size: { cores: 6, memory: 24576, disk_gb: 150 }   # the bootstrap VM runs inside it
+ipi_provisioner_size: { cores: 6, memory: 24576, disk_gb: 150 }   # the bootstrap VM runs inside it (LXC: limits)
 ipi_provisioner_image_url: https://cloud.centos.org/centos/10-stream/x86_64/images/CentOS-Stream-GenericCloud-10-latest.x86_64.qcow2
 ipi_provisioner_image_storage: local                     # needs content "import"
 ipi_provisioner_user: cloud-user

@@ -40,12 +40,15 @@
 - name: Sanity checks on the node list
   ansible.builtin.assert:
     that:
-      - (ocp_masters | length) in [1, 3]
+      - (ocp_masters | length) in [1, 2, 3]
       - not ((ocp_masters | length) == 1 and (ocp_workers | length) > 0)
+      - not ((ocp_masters | length) == 2 and (ocp_workers | length) > 0)
       - (ocp_nodes | map(attribute='mac') | unique | length) == (ocp_nodes | length)
       - (ocp_nodes | map(attribute='ip') | unique | length) == (ocp_nodes | length)
       - (ocp_nodes | map(attribute='vmid') | unique | length) == (ocp_nodes | length)
-    fail_msg: "Need 1 (SNO, no workers) or 3 masters, and unique MAC/IP/VMID per node."
+    fail_msg: >-
+      Need 1 master (SNO), 2 masters (two-node with fencing) - both without workers -
+      or 3 masters, and unique MAC/IP/VMID per node.
 
 - name: Generated IPs must not hit .0/.255 or the VIPs/gateway
   ansible.builtin.assert:
