@@ -1,0 +1,181 @@
+---
+# ipi_provisioner_type: lxc - runs on localhost, which must be the Proxmox node
+# ipi_provisioner_pve_node, as root: `pct` is the only way to pass /dev/kvm
+# into a container (device passthrough is root@pam-only in the API).
+#
+# The container is privileged with nesting, gets /dev/kvm, /dev/net/tun and
+# /dev/vhost-net, and builds its bridge "baremetal" (eth0 as port, the
+# provisioner IP on the bridge) with a small systemd unit using iproute2 -
+# independent of how the template manages its network.
+
+- name: Must run as root on the provisioner's Proxmox node
+  ansible.builtin.command: hostname
+  register: ipi_lxc_host
+  changed_when: false
+
+- name: Fail when not on that node
+  ansible.builtin.assert:
+    that:
+      - ipi_lxc_host.stdout == ipi_provisioner_pve_node
+      - lookup('ansible.builtin.env', 'USER') == 'root' or lookup('ansible.builtin.pipe', 'id -u') == '0'
+    fail_msg: >-
+      ipi_provisioner_type lxc needs Ansible running as root on {{ ipi_provisioner_pve_node }}
+      (this is {{ ipi_lxc_host.stdout }}): run ./ocp.sh deploy on that node, or use
+      ipi_provisioner_type vm.
+    quiet: true
+
+- name: Does the container exist?
+  ansible.builtin.command: "pct status {{ ipi_provisioner_vmid }}"
+  register: ipi_lxc_status
+  changed_when: false
+  failed_when: false
+
+- name: Create the provisioner container
+  when: ipi_lxc_status.rc != 0
+  block:
+    - name: VMID must be free (a VM with this ID?)
+      ansible.builtin.command: "qm status {{ ipi_provisioner_vmid }}"
+      register: ipi_lxc_qm
+      changed_when: false
+      failed_when: ipi_lxc_qm.rc == 0
+
+    - name: Refresh the template catalog
+      ansible.builtin.command: pveam update
+      changed_when: false
+      when: ipi_provisioner_lxc_template | length == 0
+
+    - name: Newest EL 10 template in the catalog
+      ansible.builtin.shell: |
+        set -o pipefail
+        pveam available --section system | awk '{print $2}' \
+          | grep -E '^(centos-10-stream|almalinux-10|rockylinux-10)[-_].*\.tar\.(xz|zst|gz)$' | sort -V | tail -n1
+      args:
+        executable: /bin/bash
+      register: ipi_lxc_pick
+      changed_when: false
+      when: ipi_provisioner_lxc_template | length == 0
+
+    - name: Remember the template
+      ansible.builtin.set_fact:
+        ipi_lxc_template: "{{ ipi_provisioner_lxc_template if ipi_provisioner_lxc_template | length > 0 else ipi_lxc_pick.stdout | trim }}"
+
+    - name: A template must be found
+      ansible.builtin.assert:
+        that: ipi_lxc_template | length > 0
+        fail_msg: >-
+          No EL 10 container template in `pveam available --section system`. Set
+          ipi_provisioner_lxc_template to one that is there (needs libvirt, qemu-kvm, nmstate).
+        quiet: true
+
+    - name: Templates already downloaded
+      ansible.builtin.command: "pveam list {{ ipi_provisioner_lxc_template_storage }}"
+      register: ipi_lxc_have
+      changed_when: false
+
+    - name: Download {{ ipi_lxc_template }}
+      ansible.builtin.command: "pveam download {{ ipi_provisioner_lxc_template_storage }} {{ ipi_lxc_template }}"
+      changed_when: true
+      when: ipi_lxc_template not in ipi_lxc_have.stdout
+
+    - name: Create the container
+      ansible.builtin.command:
+        argv:
+          - pct
+          - create
+          - "{{ ipi_provisioner_vmid }}"
+          - "{{ ipi_provisioner_lxc_template_storage }}:vztmpl/{{ ipi_lxc_template }}"
+          # same name as the VM variant, so preflight and destroy find it
+          - --hostname={{ ipi_provisioner_name }}.{{ cluster_name }}
+          - --description=Shiftmox ipi provisioner of {{ cluster_name }} (libvirt for the bootstrap VM)
+          - --tags=openshift;{{ cluster_name }};provisioner
+          - --cores={{ ipi_provisioner_size.cores }}
+          - --memory={{ ipi_provisioner_size.memory }}
+          - --swap=0
+          - --rootfs={{ ipi_provisioner_lxc_rootfs_storage }}:{{ ipi_provisioner_size.disk_gb }}
+          # no IP here: the bridge unit inside puts it on "baremetal"
+          - --net0=name=eth0,bridge={{ proxmox_bridge }}{{ (',tag=' ~ proxmox_vlan) if proxmox_vlan | string | length > 0 else '' }},ip=manual,firewall=0
+          - --nameserver={{ dns_servers | join(' ') }}
+          - --searchdomain={{ cluster_name }}.{{ base_domain }}
+          - --unprivileged=0
+          - --features=nesting=1
+          - --dev0=/dev/kvm
+          - --dev1=/dev/net/tun
+          - --dev2=/dev/vhost-net
+          - --ssh-public-keys={{ ssh_pubkey_file }}
+          - --onboot=1
+      changed_when: true
+
+- name: Start the container
+  ansible.builtin.command: "pct start {{ ipi_provisioner_vmid }}"
+  register: ipi_lxc_start
+  changed_when: ipi_lxc_start.rc == 0
+  failed_when: ipi_lxc_start.rc != 0 and 'already running' not in ipi_lxc_start.stderr
+
+- name: Bridge "baremetal" inside the container (systemd unit, iproute2)
+  ansible.builtin.command:
+    argv: [pct, exec, "{{ ipi_provisioner_vmid }}", --, /bin/sh, -c, "{{ ipi_lxc_bridge_setup }}"]
+  vars:
+    ipi_lxc_bridge_setup: |
+      set -e
+      cat > /usr/local/sbin/shiftmox-bridge.sh <<'EOS'
+      #!/bin/sh
+      # Managed by Shiftmox: eth0 -> bridge "baremetal", provisioner IP on the bridge
+      ip link show baremetal >/dev/null 2>&1 || ip link add baremetal type bridge stp_state 0
+      ip addr flush dev eth0
+      ip link set eth0 master baremetal
+      ip link set eth0 up
+      ip link set baremetal up
+      ip addr replace {{ ipi_provisioner_ip }}/{{ prefix_length }} dev baremetal
+      ip route replace default via {{ gateway }} dev baremetal
+      EOS
+      chmod 755 /usr/local/sbin/shiftmox-bridge.sh
+      cat > /etc/systemd/system/shiftmox-bridge.service <<'EOS'
+      [Unit]
+      Description=Shiftmox: bridge baremetal for the bootstrap VM
+      Before=network-online.target sshd.service
+      Wants=network-online.target
+      [Service]
+      Type=oneshot
+      RemainAfterExit=yes
+      ExecStart=/usr/local/sbin/shiftmox-bridge.sh
+      [Install]
+      WantedBy=multi-user.target
+      EOS
+      # NetworkManager (now, or installed later as a dependency) must keep
+      # its hands off eth0 and the bridge
+      mkdir -p /etc/NetworkManager/conf.d
+      printf '[keyfile]\nunmanaged-devices=interface-name:eth0;interface-name:baremetal\n' \
+        > /etc/NetworkManager/conf.d/99-shiftmox-unmanaged.conf
+      systemctl try-restart NetworkManager 2>/dev/null || true
+      systemctl daemon-reload
+      systemctl enable --now shiftmox-bridge.service
+      systemctl restart shiftmox-bridge.service
+  changed_when: false
+
+- name: SSH server and Python in the container (for Ansible)
+  ansible.builtin.command:
+    argv: [pct, exec, "{{ ipi_provisioner_vmid }}", --, /bin/sh, -c,
+           "rpm -q openssh-server python3 >/dev/null || dnf -y -q install openssh-server python3; systemctl enable --now sshd"]
+  register: ipi_lxc_sshd
+  retries: 5
+  delay: 10
+  until: ipi_lxc_sshd.rc == 0
+  changed_when: false
+
+- name: Wait for SSH on the provisioner ({{ ipi_provisioner_ip }})
+  ansible.builtin.wait_for:
+    host: "{{ ipi_provisioner_ip }}"
+    port: 22
+    timeout: 300
+
+- name: Add the provisioner to the inventory
+  ansible.builtin.add_host:
+    name: ipi-provisioner
+    groups: [ipi_provisioner]
+    ansible_host: "{{ ipi_provisioner_ip }}"
+    ansible_user: root
+    ansible_ssh_private_key_file: "{{ ipi_ssh_private_key_file }}"
+    ansible_ssh_common_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
+    ansible_python_interpreter: /usr/bin/python3
+    ipi_provisioner_is_lxc: true
+  changed_when: false

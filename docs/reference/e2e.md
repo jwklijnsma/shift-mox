@@ -11,6 +11,8 @@ them and removes them again — every install method with both CNIs:
 | `ipi-calico` | ipi | Calico | MachineSet +1 / −1 |
 | `external-ovn` | external | OVN-Kubernetes | skipped: no Machine API on platform External |
 | `external-calico` | external | Calico | skipped |
+| `tnf-ovn` | agent, [two-node with fencing](../install/two-node.md) | OVN-Kubernetes | skipped: no workers |
+| `tnf-calico` | agent, two-node with fencing | Calico | skipped |
 
 The cases run **one after the other** and reuse the same addresses and VMIDs,
 so the lab needs room for one test cluster at a time (default 3 masters +
@@ -45,7 +47,7 @@ A full run takes many hours — run single cases while you work on one area.
 On the Proxmox host, as root:
 
 ```bash
-./ocp.sh e2e                          # all six cases, in tmux session ocp-e2e
+./ocp.sh e2e                          # all eight cases, in tmux session ocp-e2e
 ./ocp.sh e2e agent-ovn ipi-calico     # only these
 ./ocp.sh e2e --keep-failed            # leave a failed cluster for debugging (and stop)
 ./ocp.sh e2e --keep agent-calico      # keep the cluster (single case only)
@@ -70,6 +72,7 @@ set `ANSIBLE_VAULT_PASSWORD_FILE`.
     - **ipi**: every node is a provisioned, powered-on BareMetalHost
     - **external**: platform External, every node has `providerID: proxmox://…`
       and a zone label, no node left with the `uninitialized` taint
+    - **two-node**: control plane topology `DualReplica`, etcd available
     - with `proxmox_csi_enabled: true`: a PVC is bound and written
 3. **scale** (`tests/e2e/scale.sh`, agent and ipi) — `./ocp.sh autoscale`, then:
     - the worker MachineSet +1 (or, with `--autoscaler`, pods that only fit on

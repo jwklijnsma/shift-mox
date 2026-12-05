@@ -344,7 +344,8 @@ host_role_args() {
   method="$(cluster_var install_method)"; method="${method:-agent}"
   csi="$(cluster_var proxmox_csi_enabled)"
   is_pve_host || return 0
-  [[ "$method" == agent && "$csi" != true ]] && return 0
+  # two-node with fencing: the masters fence each other through the BMC
+  [[ "$method" == agent && "$csi" != true && "$(cluster_var ocp_master_count)" != 2 ]] && return 0
   ip="$(bridge_ip)" || die "this host has no IPv4 address on bridge $(cluster_var proxmox_bridge).
    install_method $method / the CSI driver need this host on the cluster network.
    Give the bridge an IP in $(cluster_var machine_network), or run from the runner LXC."
