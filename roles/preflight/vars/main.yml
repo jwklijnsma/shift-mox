@@ -83,9 +83,30 @@ preflight_storage_needs: >-
   {%- if ocp_install_method != 'ipi' -%}
     {%- for cl, t in pve_iso_targets.items() if cl in preflight_clusters -%}
       {%- set ns.out = ns.out + [{'cluster': cl, 'node': t.node, 'storage': t.storage, 'content': 'iso', 'what': 'ISO'}] -%}
+      {#- VMs on other nodes boot the same ISO: the storage has to be there too -#}
+      {%- for n in preflight_planned | selectattr('pve_cluster', 'equalto', cl) | map(attribute='pve_node') | unique -%}
+        {%- set ns.out = ns.out + [{'cluster': cl, 'node': n, 'storage': t.storage, 'content': 'iso', 'what': 'ISO'}] -%}
+      {%- endfor -%}
     {%- endfor -%}
   {%- endif -%}
   {{ ns.out | unique | list }}
+
+# Non-ipi methods upload one ISO per Proxmox cluster (pve_iso_targets) and every VM boots it:
+# with VMs on several nodes of a cluster the ISO storage must be shared (NFS, CephFS, ...).
+# [{cluster, storage, nodes}] for the clusters where that is not the case.
+preflight_iso_not_shared: >-
+  {%- set ns = namespace(out=[]) -%}
+  {%- if ocp_install_method != 'ipi' -%}
+    {%- for cl, t in pve_iso_targets.items() if cl in preflight_clusters -%}
+      {%- set nodes = preflight_planned | selectattr('pve_cluster', 'equalto', cl) | map(attribute='pve_node') | unique | list -%}
+      {%- set s = preflight_storage | selectattr('cluster', 'equalto', cl) | selectattr('storage', 'equalto', t.storage)
+                  | selectattr('shared', 'defined') | selectattr('shared', 'equalto', 1) | list -%}
+      {%- if nodes | length > 1 and s | length == 0 -%}
+        {%- set ns.out = ns.out + [{'cluster': cl, 'storage': t.storage, 'nodes': nodes}] -%}
+      {%- endif -%}
+    {%- endfor -%}
+  {%- endif -%}
+  {{ ns.out }}
 
 # Every address the cluster uses, with what it is for
 preflight_all_ips: >-
