@@ -29,6 +29,8 @@ cluster.yml ─► Ansible ─► agent ISO ─► Proxmox API ─► VMs ─►
   **platform External** with the Proxmox cloud-controller-manager.
 - **Proxmox CSI driver** (optional) — PersistentVolumes as Proxmox disks.
 - **Environments** — several clusters from one checkout (`./ocp.sh -E lab deploy`).
+- **Spread over a Proxmox cluster** — VMs round-robin over the nodes of one
+  Proxmox cluster, with shared storage such as Ceph RBD (disks) and NFS (ISOs).
 - **Several Proxmox clusters** — masters, workers and autoscale workers can be
   spread over independent Proxmox installations (each with its own API/token).
 - **OpenShift or OKD**, **SNO / compact / standard** topologies.
@@ -83,6 +85,7 @@ Without `ocp.sh`: `ansible-playbook site.yml | destroy.yml | autoscale.yml | add
 | [cluster.yml](https://jwklijnsma.github.io/shift-mox/configuration/cluster/) | every setting, generated nodes, Calico, OKD vs OpenShift |
 | [Secrets](https://jwklijnsma.github.io/shift-mox/configuration/secrets/) | vault, pull secret, tokens |
 | [Environments](https://jwklijnsma.github.io/shift-mox/configuration/environments/) | several clusters from one checkout |
+| [Spread over a Proxmox cluster](https://jwklijnsma.github.io/shift-mox/configuration/proxmox-cluster/) | VMs over the nodes of one Proxmox cluster, Ceph / NFS |
 | [Several Proxmox clusters](https://jwklijnsma.github.io/shift-mox/configuration/multi-proxmox/) | VMs on independent Proxmox installations |
 | [Install methods](https://jwklijnsma.github.io/shift-mox/install/methods/) | agent vs. installer-provisioned (ipi) vs. platform External + CCM, CSI |
 | [GitHub Actions](https://jwklijnsma.github.io/shift-mox/deploy/github-actions/) | runner LXC, secrets, workflow |

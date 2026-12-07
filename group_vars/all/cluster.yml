@@ -133,6 +133,8 @@ ocp_worker_count: 2
 vmid_start: 5100
 ip_start: 192.168.50.21
 proxmox_nodes: [node02]               # e.g. [pve01, pve02, pve03] or [node02, site2/pve11, site3/pve21]
+# Nodes of one Proxmox cluster: shared proxmox_disk_storage (Ceph RBD) and, for agent/external,
+# shared proxmox_iso_storage (NFS with content iso). docs/configuration/proxmox-cluster.md
 
 master_size: { cores: 8, memory: 32768, disk_gb: 120 }   # 24 GB filled up on master-1 (PveGuestMemoryHigh)
 worker_size: { cores: 8, memory: 16384, disk_gb: 120 }
