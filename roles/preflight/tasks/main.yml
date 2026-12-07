@@ -124,6 +124,11 @@
                 ~ t.content ~ '" (has: ' ~ s[0].content | default('') ~ ').'] -%}
         {%- endif -%}
       {%- endfor -%}
+      {%- for x in preflight_iso_not_shared -%}
+        {%- set e.l = e.l + ['ISO storage "' ~ x.storage ~ '" on ' ~ x.cluster ~ ' is not shared, but the VMs run on '
+              ~ (x.nodes | join(', ')) ~ ' and all boot the same ISO. Use shared storage with content "iso" '
+              ~ '(NFS, CephFS) as proxmox_iso_storage, or put the VMs on one node.'] -%}
+      {%- endfor -%}
       {#- bridge -#}
       {%- for r in preflight_net.results -%}
         {%- set have = (r.json.data | default([])) | map(attribute='iface') | list -%}

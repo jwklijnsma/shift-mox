@@ -22,6 +22,7 @@ nav = [
     { "cluster.yml" = "configuration/cluster.md" },
     { "Secrets" = "configuration/secrets.md" },
     { "Environments" = "configuration/environments.md" },
+    { "Spread over a Proxmox cluster" = "configuration/proxmox-cluster.md" },
     { "Several Proxmox clusters" = "configuration/multi-proxmox.md" },
   ] },
   { "Install methods" = [

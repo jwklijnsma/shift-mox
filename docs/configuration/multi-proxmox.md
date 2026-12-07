@@ -2,7 +2,8 @@
 
 A Shiftmox cluster can use VMs on **independent Proxmox clusters** — separate
 Proxmox installations, each with its own API and token (not nodes of one
-Proxmox cluster; those you simply list in `proxmox_nodes`). Masters, workers
+Proxmox cluster; those you simply list in `proxmox_nodes`, see
+[Spread over a Proxmox cluster](proxmox-cluster.md)). Masters, workers
 and autoscale workers can each go to any of them, so a cluster can span sites
 or move autoscale capacity to another Proxmox.
 
