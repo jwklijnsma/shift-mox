@@ -13,7 +13,7 @@ For independent Proxmox installations (each its own API and token) see
 ## Configure
 
 ```yaml
-proxmox_api_host: 10.0.3.40            # any node of the Proxmox cluster
+proxmox_api_host: 192.168.1.40            # any node of the Proxmox cluster
 proxmox_nodes: [node04, node05, node06, node07, node09, node10, node11]
 proxmox_disk_storage: data             # Ceph RBD pool, shared
 proxmox_iso_storage: Nas01             # NFS with content "iso", shared

@@ -57,7 +57,7 @@
       {{ _conflicts | join('; ') }}.
       A new worker in such a slot gets no IPv4 address (DHCP decline after an address
       conflict), its Node is never linked to its Machine and scale-down leaves it behind.
-      Give the slots a free, reserved range with autoscale_ip_start (e.g. "10.0.3.170")
+      Give the slots a free, reserved range with autoscale_ip_start (e.g. "192.168.1.170")
       in cluster.yml, or skip this check with autoscale_ip_check: false.
     quiet: true
   vars:

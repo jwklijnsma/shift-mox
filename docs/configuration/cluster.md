@@ -43,7 +43,7 @@ See [Install methods](../install/methods.md).
 | `machine_network` | `192.168.50.0/24` | network of the node VMs |
 | `gateway` | `192.168.50.1` | default gateway |
 | `dns_servers` | `[192.168.50.200]` | resolvers for the nodes |
-| `dns_check_server` | `10.0.3.98` | DNS server the preflight asks (empty = local resolver) |
+| `dns_check_server` | `192.168.1.98` | DNS server the preflight asks (empty = local resolver) |
 | `prefix_length` | `24` | prefix of `machine_network` |
 | `api_vip` / `ingress_vip` | `.10` / `.11` | VIPs (not used for SNO) |
 | `cluster_network` | `10.128.0.0/14` | pod network |

@@ -31,7 +31,7 @@
   change for 8006 on the internet side;
 - creates a separate token `ansible@pve!autoscale` in `secrets/autoscale.json`.
 
-The host must have an IPv4 address on `proxmox_bridge` (e.g. `10.0.3.21/24` on
+The host must have an IPv4 address on `proxmox_bridge` (e.g. `192.168.1.21/24` on
 `vmbr0`); `ocp.sh` stops with a hint if it hasn't. With the Proxmox firewall
 on, allow **TCP 8006 and 8443** and **DHCP (UDP 67)** from `machine_network`.
 
@@ -60,7 +60,7 @@ touched.
 | `autoscale_worker_size` | `worker_size` | CPU / RAM / disk of new workers |
 | `autoscale_proxmox_nodes` | `proxmox_nodes` | where new VMs go (round-robin); `<cluster>/<node>` for [another Proxmox cluster](../configuration/multi-proxmox.md) |
 | `autoscale_name_prefix` | `worker-auto` | slot names `worker-auto-0..N` |
-| `autoscale_ip_start` | `""` | first slot IP (e.g. `10.0.3.170`); empty = right after the installed nodes |
+| `autoscale_ip_start` | `""` | first slot IP (e.g. `192.168.1.170`); empty = right after the installed nodes |
 | `autoscale_ip_check` | `true` | stop when another machine answers on a slot IP |
 | `autoscale_vm_provisioning` | `on_demand` | or `kubemox` (pre-created pool) |
 | `autoscale_vm_delete_grace` | `300` | seconds a released VM is off before deletion |
