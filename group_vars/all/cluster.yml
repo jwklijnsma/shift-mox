@@ -52,7 +52,7 @@ gateway: 192.168.50.1
 dns_servers: [192.168.50.200]
 # DNS server the preflight check asks for api / api-int / *.apps.
 # Empty = use the resolver of the machine running Ansible.
-dns_check_server: 10.0.3.98
+dns_check_server: ""                 # e.g. 192.168.1.53
 prefix_length: 24
 api_vip: 192.168.50.10               # not used for SNO
 ingress_vip: 192.168.50.11           # not used for SNO
@@ -72,7 +72,7 @@ calico_encapsulation: VXLAN          # VXLAN | IPIP | None (None = routed, needs
 node_interface: ens18
 
 # --- Proxmox -----------------------------------------------------------------
-proxmox_api_host: 10.0.3.21
+proxmox_api_host: 192.168.1.21       # in CI: repository variable PROXMOX_API_HOST overrides this
 proxmox_api_port: 8006
 proxmox_api_user: ansible@pve
 proxmox_api_token_id: ocp
