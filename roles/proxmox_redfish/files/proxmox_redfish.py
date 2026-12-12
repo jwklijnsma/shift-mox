@@ -235,7 +235,12 @@ class ProxmoxDriver(AbstractSystemsDriver):
         return self._uuids[key]
 
     def _wait(self, v, upid, timeout=600):
-        node = self._api_of(v).nodes(v["node"])
+        # A task lives on the node that ran it, which is not always the VM's
+        # node: Proxmox can't proxy file uploads, so an ISO upload to shared
+        # storage runs on the API host. The UPID names that node.
+        parts = str(upid).split(":")
+        task_node = parts[1] if len(parts) > 2 and parts[0] == "UPID" else v["node"]
+        node = self._api_of(v).nodes(task_node)
         end = time.time() + timeout
         while time.time() < end:
             st = node.tasks(upid).status.get()
