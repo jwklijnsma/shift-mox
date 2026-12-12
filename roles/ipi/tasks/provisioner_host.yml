@@ -26,7 +26,7 @@
 
 - name: Install libvirt and tools
   ansible.builtin.dnf:
-    name: [libvirt, qemu-kvm, libvirt-client, nmstate, tar, jq, NetworkManager]   # nmstate: installer validates networkConfig
+    name: [libvirt, qemu-kvm, libvirt-client, nmstate, tar, jq, NetworkManager, nftables]   # nmstate: installer validates networkConfig
     state: present
 
 - name: Start the libvirt daemons
@@ -35,6 +35,50 @@
     enabled: true
     state: started
   loop: [virtproxyd.socket, virtqemud.socket, virtstoraged.socket, virtnetworkd.socket, virtnodedevd.socket, virtsecretd.socket, virtinterfaced.socket]
+
+# The bootstrap VM gets a static IPv4 address only, but on a network with IPv6
+# router advertisements it also picks up a SLAAC address and default route. The
+# bootstrap kube-apiserver then advertises that IPv6 address and crash-loops with
+# "service IP family ... must match public address family". Keep RAs from
+# reaching the libvirt guests (vnet*) on the bridge; the nodes have IPv6 off
+# in their nmstate config already.
+- name: No IPv6 router advertisements for the bootstrap VM
+  ansible.builtin.copy:
+    dest: /etc/shiftmox-no-ra.nft
+    mode: "0644"
+    content: |
+      table bridge shiftmox {
+        chain no_ra {
+          type filter hook forward priority 0;
+          oifname "vnet*" icmpv6 type nd-router-advert drop
+        }
+      }
+
+- name: Load the RA filter at boot
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/shiftmox-no-ra.service
+    mode: "0644"
+    content: |
+      [Unit]
+      Description=Shiftmox: no IPv6 router advertisements for the bootstrap VM
+      Before=virtqemud.service
+
+      [Service]
+      Type=oneshot
+      RemainAfterExit=true
+      ExecStartPre=-/usr/sbin/nft delete table bridge shiftmox
+      ExecStart=/usr/sbin/nft -f /etc/shiftmox-no-ra.nft
+      ExecStop=/usr/sbin/nft delete table bridge shiftmox
+
+      [Install]
+      WantedBy=multi-user.target
+
+- name: Start the RA filter
+  ansible.builtin.systemd_service:
+    name: shiftmox-no-ra.service
+    enabled: true
+    state: restarted
+    daemon_reload: true
 
 # A VM moves its NetworkManager connection onto the bridge; an LXC container
 # already has it from the shiftmox-bridge unit (provisioner_lxc.yml).
