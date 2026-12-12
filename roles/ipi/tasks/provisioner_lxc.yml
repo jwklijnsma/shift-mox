@@ -101,7 +101,7 @@
           - --dev0=/dev/kvm
           - --dev1=/dev/net/tun
           - --dev2=/dev/vhost-net
-          - --ssh-public-keys={{ ssh_pubkey_file }}
+          - --ssh-public-keys={{ ssh_pubkey_file | expanduser }}
           - --onboot=1
       changed_when: true
 
