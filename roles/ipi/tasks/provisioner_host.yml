@@ -34,7 +34,7 @@
     name: "{{ item }}"
     enabled: true
     state: started
-  loop: [virtqemud.socket, virtstoraged.socket, virtnetworkd.socket, virtnodedevd.socket, virtsecretd.socket]
+  loop: [virtproxyd.socket, virtqemud.socket, virtstoraged.socket, virtnetworkd.socket, virtnodedevd.socket, virtsecretd.socket]
 
 # A VM moves its NetworkManager connection onto the bridge; an LXC container
 # already has it from the shiftmox-bridge unit (provisioner_lxc.yml).
