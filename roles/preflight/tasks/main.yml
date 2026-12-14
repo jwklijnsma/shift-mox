@@ -9,7 +9,8 @@
 #            that answers ping although its VM doesn't exist yet, broken pull
 #            secret or SSH key
 #   warnings (deploy goes on): not enough free RAM or disk for the new VMs,
-#            gateway doesn't answer, autoscale slot IPs already in use
+#            gateway doesn't answer, autoscale slot IPs already in use, a node
+#            with another Ceph major release than the monitors
 #
 # With several independent Proxmox clusters (proxmox_clusters) every check
 # runs against the cluster the VM is placed on.
@@ -47,6 +48,17 @@
     timeout: 15
     status_code: [200, 403, 501]
   register: preflight_vnets
+  loop: "{{ preflight_clusters }}"
+  no_log: true
+
+- name: Ceph versions (monitors and the packages on every node)
+  ansible.builtin.uri:
+    url: "{{ preflight_api[item] }}/cluster/ceph/metadata"
+    headers: "{{ preflight_headers[item] }}"
+    validate_certs: "{{ pve_clusters[item].validate_certs }}"
+    timeout: 15
+    status_code: [200, 403, 500, 501, 595]
+  register: preflight_ceph
   loop: "{{ preflight_clusters }}"
   no_log: true
 
@@ -224,6 +236,22 @@
       {%- endif -%}
       {%- for r in (preflight_ping_res.results | default([])) if r.rc | default(1) == 0 and r.item.soft -%}
         {%- set w.l = w.l + [r.item.ip ~ ' (' ~ r.item.what ~ ') answers ping - an autoscale worker would clash with it.'] -%}
+      {%- endfor -%}
+      {#- a node whose Ceph client is another major release than the monitors
+          cannot open RBD disks: VMs there fail to start (error 108) -#}
+      {%- for r in (preflight_ceph.results | default([])) if r.status | default(0) == 200 -%}
+        {%- set d = r.json.data | default({}) -%}
+        {%- set mons = (d.mon | default({})).values() | map(attribute='ceph_version_short') | select('defined') | list -%}
+        {%- if mons | length > 0 -%}
+          {%- set want = mons | map('regex_replace', '^([0-9]+).*$', '\\1') | map('int') | max -%}
+          {%- for node, meta in (d.node | default({})).items() -%}
+            {%- set have = (meta.version | default({})).str | default('') -%}
+            {%- if have | length > 0 and (have | regex_replace('^([0-9]+).*$', '\\1') | int) != want -%}
+              {%- set w.l = w.l + [r.item ~ '/' ~ node ~ ' has Ceph ' ~ have ~ ' installed, the Ceph monitors run ' ~ (mons | max)
+                    ~ ': VMs with disks on Ceph will not start there. Upgrade the Ceph packages on ' ~ node ~ '.'] -%}
+            {%- endif -%}
+          {%- endfor -%}
+        {%- endif -%}
       {%- endfor -%}
       {%- if (preflight_ping | bool) and (preflight_ping_gw.rc | default(0)) not in [0, 1] -%}
         {%- set w.l = w.l + ['ping is not usable here, address checks skipped.'] -%}

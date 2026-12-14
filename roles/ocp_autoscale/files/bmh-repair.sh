@@ -11,9 +11,17 @@
 #        an earlier VM in this slot).
 #    Such a Node blocks the next worker in that slot: the machine-approver does
 #    not approve the kubelet CSR of a node name that already exists.
+# 3. power on workers that Metal3 gave up on: a host in POWER_HOSTS (the
+#    installed workers and the autoscale slots, never a master) that is
+#    provisioned, should be online, is off and has had a "power management
+#    error" for MIN_AGE seconds (e.g. its VM could not start while the storage
+#    was down). Ironic keeps such a host off - a VM started by hand is switched
+#    off again - so ask Metal3 for a reboot (reboot.metal3.io) once; it powers
+#    the host on again through the Redfish BMC.
 set -euo pipefail
 NS=openshift-machine-api
 MIN_AGE="${MIN_AGE:-600}"
+POWER_HOSTS="${POWER_HOSTS:-}"
 now="$(date +%s)"
 epoch() { date -d "${1:-1970-01-01T00:00:00Z}" +%s; }
 
@@ -67,4 +75,29 @@ while IFS='|' read -r name op err consumer updated; do
   oc -n "$NS" delete baremetalhosts.metal3.io "$name" --wait=true --timeout=10m
   oc apply -f "/manifests/$name.yaml"
 done
+power_recover() {
+  local name state online powered op err updated ann age
+  oc -n "$NS" get baremetalhosts.metal3.io -o \
+    jsonpath='{range .items[*]}{.metadata.name}{"|"}{.status.provisioning.state}{"|"}{.spec.online}{"|"}{.status.poweredOn}{"|"}{.status.operationalStatus}{"|"}{.status.errorType}{"|"}{.status.lastUpdated}{"|"}{.metadata.annotations}{"\n"}{end}' |
+  while IFS='|' read -r name state online powered op err updated ann; do
+    [[ -z "$name" ]] && continue
+    [[ " $POWER_HOSTS " == *" $name "* ]] || continue                  # never a master
+    [[ "$state" == provisioned && "$online" == true && "$powered" != true ]] || continue
+    [[ "$op" == error && "$err" == "power management error" ]] || continue
+    if [[ "$ann" == *'reboot.metal3.io'* ]]; then
+      echo "$name: power management error, a reboot is already requested - waiting"
+      continue
+    fi
+    age=$(( now - $(epoch "$updated") ))
+    if (( age < MIN_AGE )); then
+      echo "$name: power management error for ${age}s - waiting (BMO may still recover it)"
+      continue
+    fi
+    echo "$name: off with a power management error for ${age}s - asking Metal3 to power it on (reboot.metal3.io)"
+    oc -n "$NS" annotate baremetalhosts.metal3.io "$name" reboot.metal3.io= --overwrite ||
+      echo "$name: could not request the reboot"
+  done
+}
+power_recover
+
 echo "repair check done"

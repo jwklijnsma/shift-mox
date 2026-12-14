@@ -60,6 +60,13 @@ behind when a worker never got linked to its Machine; while it exists, the
 machine-approver doesn't approve the kubelet CSR of the next worker with that
 name, so scale-up hangs. The job may only delete the `worker-auto-*` Nodes.
 
+And it **powers workers on again** that Metal3 gave up on: a provisioned
+worker (installed or autoscale, never a master) that should be online, is off
+and has had a *power management error* for `autoscale_repair_min_age`, for
+example because its VM couldn't start while the storage was down. The job
+requests one reboot (`reboot.metal3.io`), and Metal3 switches the host on
+through the Redfish BMC. It may only annotate these hosts, not delete them.
+
 ```bash
 oc -n openshift-machine-api get cronjob autoscale-bmh-repair
 oc -n openshift-machine-api logs job/<latest autoscale-bmh-repair job>
