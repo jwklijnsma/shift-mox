@@ -43,7 +43,6 @@ roles/
   release.yml       tag a release + GitHub release (by hand or from auto-release)
   auto-release.yml  release after a merged PR and every Monday
   automerge.yml     merge patch/minor dependency PRs once checks pass
-  renovate.yml      run Renovate (dependency update PRs) every 4 hours
 ```
 
 ## State (not in git)
