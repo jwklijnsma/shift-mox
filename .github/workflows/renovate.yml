@@ -35,18 +35,25 @@ jobs:
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","projects"]') }}
     timeout-minutes: 30
     steps:
+      # Without the secret (e.g. when the Renovate GitHub app already opens the
+      # update PRs) the job does nothing instead of failing every 4 hours.
       - name: Check the token
+        id: token
         env:
           TOKEN: ${{ secrets.RENOVATE_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
-            echo "::error::Add the RENOVATE_TOKEN secret first (see the top of .github/workflows/renovate.yml)."
-            exit 1
+            echo "::notice::No RENOVATE_TOKEN secret: skipped (the Renovate app, if installed, still opens PRs). See the top of .github/workflows/renovate.yml."
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "have=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v7
+        if: steps.token.outputs.have == 'true'
 
       - uses: renovatebot/github-action@v48.0.3
+        if: steps.token.outputs.have == 'true'
         with:
           token: ${{ secrets.RENOVATE_TOKEN }}
         env:
