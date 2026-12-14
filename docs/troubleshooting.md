@@ -92,6 +92,43 @@ A hard stop waited for a running shutdown task. The BMC now uses
 A freshly created VM isn't listed by Proxmox for a few seconds; the BMC now
 remembers it locally (this could otherwise create a second VM).
 
+### A worker stays off after a storage outage
+
+The worker's VM could not start while its Ceph disks were unreachable, so its
+BareMetalHost shows *power management error*. Ironic then keeps the host off:
+a VM you start by hand is switched off again within a minute (task by the
+Shiftmox API token, `qmstop`).
+
+Fixed: the `autoscale-bmh-repair` CronJob asks Metal3 for a reboot
+(`reboot.metal3.io`) of a worker that has been off with a power management
+error for `autoscale_repair_min_age`; Metal3 then powers it on through the
+Redfish BMC. Masters are never touched. By hand, once the storage works again:
+
+```bash
+oc -n openshift-machine-api annotate bmh <worker> reboot.metal3.io=
+```
+
+If the VM still fails with `(108) Cannot send after transport endpoint
+shutdown`, the node's Ceph client is blocklisted or holds a stale disk lock:
+
+```bash
+ceph osd blocklist ls                       # remove entries of a dead client:
+ceph osd blocklist rm <addr>
+rbd -p <pool> lock ls vm-<id>-disk-<n>      # a stopped VM must hold no lock:
+rbd --rbd_blocklist_on_break_lock=false -p <pool> lock rm vm-<id>-disk-<n> "<id>" <locker>
+```
+
+Only do this when `qm status <id>` says stopped and no `kvm -id <id>` process
+runs. A plain `rbd lock rm` blocklists the lock owner's address, which on the
+same node can block the next start again.
+
+### Preflight: "has Ceph ... installed, the Ceph monitors run ..."
+
+A Proxmox node runs an older Ceph release than the cluster (e.g. Squid after
+the cluster moved to Tentacle). VMs with Ceph disks fail to start there. Point
+its Ceph repository at the cluster's release and upgrade the Ceph packages on
+that node.
+
 ### kubemox cleanup hangs
 
 `oc delete virtualmachine` waited for kubemox's finalizer while the operator

@@ -22,6 +22,14 @@ rules:
   - apiGroups: [metal3.io]
     resources: [baremetalhosts]
     verbs: [create]
+  # power-on of a worker Metal3 gave up on (reboot.metal3.io): the installed
+  # workers may be annotated, never deleted
+{% if ocp_workers | length > 0 %}
+  - apiGroups: [metal3.io]
+    resources: [baremetalhosts]
+    resourceNames: {{ ocp_workers | map(attribute='name') | list | to_json }}
+    verbs: [patch]
+{% endif %}
   # which Machine links to which Node (stale slot Nodes)
   - apiGroups: [machine.openshift.io]
     resources: [machines]
@@ -121,6 +129,8 @@ spec:
                   value: /tmp
                 - name: MIN_AGE
                   value: "{{ autoscale_repair_min_age | int }}"
+                - name: POWER_HOSTS
+                  value: "{{ ((ocp_workers | map(attribute='name') | list) + (autoscale_pool | map(attribute='name') | list)) | join(' ') }}"
               resources:
                 requests: {cpu: 10m, memory: 64Mi}
                 limits: {memory: 256Mi}
